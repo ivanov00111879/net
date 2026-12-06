@@ -1,0 +1,63 @@
+---
+- name: Configure network lab
+  hosts: all
+  become: true
+  tasks:
+    - name: Install traceroute and iptables-persistent
+      apt:
+        name:
+          - traceroute
+        state: present
+        update_cache: true
+
+    - name: Disable ufw service
+      systemd:
+        name: ufw
+        state: stopped
+        enabled: false
+      ignore_errors: true
+
+    - name: Set up NAT on inetRouter
+      template:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      with_items:
+        - { src: "iptables_rules.ipv4", dest: "/etc/iptables_rules.ipv4", mode: "0644" }
+        - { src: "iptables_restore", dest: "/etc/network/if-pre-up.d/iptables", mode: "0755" }
+      when: (ansible_hostname == "inetRouter")
+
+    - name: Apply iptables rules immediately on inetRouter
+      shell: iptables-restore < /etc/iptables_rules.ipv4
+      when: (ansible_hostname == "inetRouter")
+
+    - name: Set up IP forwarding across routers
+      sysctl:
+        name: net.ipv4.conf.all.forwarding
+        value: '1'
+        state: present
+        reload: true
+      when: "'routers' in group_names"
+
+    - name: Disable default route on eth0
+      template:
+        src: 00-installer-config.yaml
+        dest: /etc/netplan/00-installer-config.yaml
+        owner: root
+        group: root
+        mode: "0600"
+      when: (ansible_hostname != "inetRouter")
+
+    - name: Configure netplan routes for each host
+      template:
+        src: "50-vagrant_{{ ansible_hostname }}.yaml"
+        dest: /etc/netplan/50-vagrant.yaml
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Restart all hosts to apply network settings
+      reboot:
+        reboot_timeout: 600
