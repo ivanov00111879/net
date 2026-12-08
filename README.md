@@ -111,12 +111,28 @@ office2Server
    * На `centralRouter` и `inetRouter` настроены обратные статические маршруты ко всем внутренним подсетям (`192.168.1.0/24`, `192.168.2.0/24` и `192.168.0.0/16`).
    * На `inetRouter` настроен маскарадинг (`iptables -t nat -A POSTROUTING ! -d 192.168.0.0/16 -o enp0s3 -j MASQUERADE`) с автовосстановлением правил при загрузке через `/etc/network/if-pre-up.d/iptables`.
 
+```
+Клонируем репозиторий: 
+git clone https://github.com/ivanov00111879/net
 
+В систему импортирован box ubuntu-26:
+ubuntu@HOST:~/borg$ vagrant box list
+ubuntu-26   (virtualbox, 0, (amd64))
 
+Запускаем стенд:
+cd net/
+vagrant up
+ansible-playbook -i ansible/hosts ansible/provision.yml
+```
 
+vagrant ssh office1Server -c "ping -c 3 192.168.1.2 && ping -c 3 192.168.0.2 && tracepath -n 8.8.8.8"
+<img width="1103" height="634" alt="2" src="https://github.com/user-attachments/assets/fe8aba18-9a8c-40fb-b454-e11dc3938ffe" />
 
+vagrant ssh office2Server -c "ping -c 3 192.168.2.130 && ping -c 3 192.168.0.2 && tracepath -n 8.8.8.8"
+<img width="1110" height="607" alt="3" src="https://github.com/user-attachments/assets/4e74d5b2-c89c-48fb-a7e7-55c9dfcf0822" />
 
-
+vagrant ssh centralServer -c "ping -c 3 192.168.2.130 && ping -c 3 192.168.1.2 && tracepath -n 8.8.8.8"
+<img width="1124" height="578" alt="4" src="https://github.com/user-attachments/assets/9a674266-2386-47ac-940d-e5005864fc74" />
 
 
 
