@@ -3,19 +3,18 @@
   hosts: all
   become: true
   tasks:
-    - name: Install traceroute and iptables-persistent
-      apt:
-        name:
-          - traceroute
-        state: present
-        update_cache: true
-
-    - name: Disable ufw service
+    - name: Disable ufw
       systemd:
         name: ufw
         state: stopped
         enabled: false
       ignore_errors: true
+
+    - name: Mask systemd-networkd-wait-online to speed up boot
+      systemd:
+        name: systemd-networkd-wait-online.service
+        enabled: false
+        masked: true
 
     - name: Set up NAT on inetRouter
       template:
@@ -27,13 +26,13 @@
       with_items:
         - { src: "iptables_rules.ipv4", dest: "/etc/iptables_rules.ipv4", mode: "0644" }
         - { src: "iptables_restore", dest: "/etc/network/if-pre-up.d/iptables", mode: "0755" }
-      when: (ansible_hostname == "inetRouter")
+      when: inventory_hostname == "inetRouter"
 
     - name: Apply iptables rules immediately on inetRouter
       shell: iptables-restore < /etc/iptables_rules.ipv4
-      when: (ansible_hostname == "inetRouter")
+      when: inventory_hostname == "inetRouter"
 
-    - name: Set up IP forwarding across routers
+    - name: Enable IP forwarding on routers
       sysctl:
         name: net.ipv4.conf.all.forwarding
         value: '1'
@@ -41,23 +40,22 @@
         reload: true
       when: "'routers' in group_names"
 
-    - name: Disable default route on eth0
+    - name: Disable default route on NAT interface
       template:
         src: 00-installer-config.yaml
         dest: /etc/netplan/00-installer-config.yaml
         owner: root
         group: root
         mode: "0600"
-      when: (ansible_hostname != "inetRouter")
+      when: inventory_hostname != "inetRouter"
 
     - name: Configure netplan routes for each host
       template:
-        src: "50-vagrant_{{ ansible_hostname }}.yaml"
+        src: "50-vagrant_{{ inventory_hostname }}.yaml"
         dest: /etc/netplan/50-vagrant.yaml
         owner: root
         group: root
         mode: "0600"
 
-    - name: Restart all hosts to apply network settings
-      reboot:
-        reboot_timeout: 600
+    - name: Apply netplan configuration
+      shell: netplan apply

@@ -1,3 +1,6 @@
+# -*- mode: ruby -*-
+# vim: set ft=ruby :
+
 MACHINES = {
   :inetRouter => {
     :box_name => "ubuntu-26",
@@ -36,11 +39,7 @@ MACHINES = {
     :vm_name => "office1Router",
     :net => [
       ["192.168.255.10", 2, "255.255.255.252", "office1-central"],
-      ["192.168.2.1",    3, "255.255.255.192", "dev1-net"],
-      ["192.168.2.65",   4, "255.255.255.192", "test1-net"],
-      ["192.168.2.129",  5, "255.255.255.192", "managers-net"],
-      ["192.168.2.193",  6, "255.255.255.192", "office1-net"],
-      ["192.168.50.20",  8, "255.255.255.0",   nil],
+      ["192.168.2.129",  3, "255.255.255.192", "managers-net"],
     ]
   },
 
@@ -49,7 +48,6 @@ MACHINES = {
     :vm_name => "office1Server",
     :net => [
       ["192.168.2.130", 2, "255.255.255.192", "managers-net"],
-      ["192.168.50.21", 8, "255.255.255.0",   nil],
     ]
   },
 
@@ -59,9 +57,6 @@ MACHINES = {
     :net => [
       ["192.168.255.6", 2, "255.255.255.252", "office2-central"],
       ["192.168.1.1",   3, "255.255.255.128", "dev2-net"],
-      ["192.168.1.129", 4, "255.255.255.192", "test2-net"],
-      ["192.168.1.193", 5, "255.255.255.192", "office2-net"],
-      ["192.168.50.30", 8, "255.255.255.0",   nil],
     ]
   },
 
@@ -70,7 +65,6 @@ MACHINES = {
     :vm_name => "office2Server",
     :net => [
       ["192.168.1.2",   2, "255.255.255.128", "dev2-net"],
-      ["192.168.50.31", 8, "255.255.255.0",   nil],
     ]
   }
 }
@@ -80,10 +74,14 @@ Vagrant.configure("2") do |config|
     config.vm.define boxname do |box|
       box.vm.box = boxconfig[:box_name]
       box.vm.host_name = boxconfig[:vm_name]
+      box.vm.boot_timeout = 600
 
       box.vm.provider "virtualbox" do |v|
-        v.memory = 768
+        v.memory = 512
         v.cpus = 1
+        v.customize ["modifyvm", :id, "--paravirtprovider", "minimal"]
+        v.customize ["modifyvm", :id, "--audio-enabled", "off"]
+        v.customize ["modifyvm", :id, "--usb", "off"]
       end
 
       boxconfig[:net].each do |ipconf|
@@ -96,15 +94,6 @@ Vagrant.configure("2") do |config|
         mkdir -p ~root/.ssh
         cp ~vagrant/.ssh/auth* ~root/.ssh
       SHELL
-
-      if boxconfig[:vm_name] == "office2Server"
-        box.vm.provision "ansible" do |ansible|
-          ansible.playbook = "ansible/provision.yml"
-          ansible.inventory_path = "ansible/hosts"
-          ansible.host_key_checking = "false"
-          ansible.limit = "all"
-        end
-      end
     end
   end
 end
